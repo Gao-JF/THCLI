@@ -14,6 +14,7 @@ import { registerDoctorCommands } from "./commands/doctor.js";
 import { registerEndpointCommands } from "./commands/endpoint.js";
 import { registerKeyCommands } from "./commands/key.js";
 import { registerModelCommands } from "./commands/models.js";
+import { registerToolCatalogCommands } from "./commands/tools.js";
 import { registerPlanCommands } from "./commands/plan.js";
 import { registerProfileCommands } from "./commands/profile.js";
 import { registerSiteCommands } from "./commands/site.js";
@@ -22,6 +23,7 @@ import { registerLangCommands } from "./commands/lang.js";
 import { registerMonitorCommands } from "./commands/monitor.js";
 import { registerUsageCommands } from "./commands/usage.js";
 import { registerConnectCommands } from "./commands/connect.js";
+import { registerToolCommands } from "./commands/tool.js";
 import type { GlobalArgs } from "./core/credentials.js";
 import { initLang, t } from "./core/i18n.js";
 import { setJsonMode } from "./core/output.js";
@@ -127,6 +129,7 @@ function addGlobalOptionsToLeaves(root: Command): void {
 registerAuthCommands(program, getGlobals);
 registerKeyCommands(program, getGlobals);
 registerModelCommands(program, getGlobals);
+registerToolCatalogCommands(program, getGlobals);
 registerEndpointCommands(program, getGlobals);
 registerChatCommands(program, getGlobals);
 registerPlanCommands(program, getGlobals);
@@ -138,6 +141,7 @@ registerSiteCommands(program, getGlobals);
 registerEnvCommands(program, getGlobals);
 registerLangCommands(program, () => cliLangValue);
 registerConnectCommands(program);
+registerToolCommands(program, getGlobals);
 
 // 全局凭证/环境选项默认只在子命令之前生效；给每个叶子命令也补一份，让它们出现在
 // 子命令之后也不报 unknown option（值由 getGlobals 统一读取，这里只为通过解析）。

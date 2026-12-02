@@ -1,0 +1,298 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { Command } from "commander";
+
+import { registerModelCommands } from "../src/commands/models.js";
+import { registerToolCatalogCommands } from "../src/commands/tools.js";
+import { initLang } from "../src/core/i18n.js";
+import { setJsonMode } from "../src/core/output.js";
+import { allToolIds } from "../src/core/tool-spec.js";
+
+type Params = Record<string, unknown>;
+type Call = { action: string; params: Params };
+
+const cutout = {
+  ModelId: "image-cutout",
+  ModelName: "AI cutout",
+  ModelType: "Tool",
+  Brand: "WAND",
+  Status: "online",
+  Tags: ["图像工具", "编辑处理"],
+  FreeTrialInfo: { CapacitySize: 100 },
+  ModelChargingInfo: [{ Name: "1080P", ChargingItems: [{ DisplayName: "Output", Price: "1", PriceUnit: "CNY/item" }] }],
+};
+const upscale = { ModelId: "image-super-resolution", ModelType: "Tool", Tags: ["图像工具", "画质增强"] };
+const text = { ModelId: "hy3", ModelType: "Text", FreeTrialInfo: { CapacitySize: 100 } };
+const catalog = { ModelSet: [cutout, upscale, text], TotalCount: 3, RequestId: "req-test" };
+
+async function run(args: string[], respond: (action: string, params: Params) => Params = (action) => {
+  assert.equal(action, "DescribeModelList");
+  return catalog;
+}, json = true) {
+  const calls: Call[] = [];
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const { log, error } = console;
+  const program = new Command().exitOverride();
+  initLang("en");
+  registerToolCatalogCommands(program, () => ({}), () => ({
+    async call(action, params = {}) {
+      calls.push({ action, params });
+      if (action === "DescribeModelList") {
+        assert.equal(params["Source"], "Tool");
+        assert.deepEqual(params["ModelTypes"], ["Tool"]);
+      }
+      return respond(action, params);
+    },
+  }));
+  setJsonMode(json);
+  console.log = (...values) => { stdout.push(values.map(String).join(" ")); };
+  console.error = (...values) => { stderr.push(values.map(String).join(" ")); };
+  try {
+    await program.parseAsync(["tools", ...args], { from: "user" });
+    return { calls, stdout: stdout.join("\n"), stderr: stderr.join("\n") };
+  } finally {
+    setJsonMode(false);
+    console.log = log;
+    console.error = error;
+  }
+}
+
+test("tools and models expose the same subcommands and options", () => {
+  const program = new Command();
+  registerModelCommands(program, () => ({}));
+  registerToolCatalogCommands(program, () => ({}));
+  const shape = (name: string) => program.commands.find((cmd) => cmd.name() === name)?.commands
+    .map((cmd) => [cmd.name(), cmd.options.map((option) => option.flags).sort()] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
+  assert.deepEqual(shape("tools"), shape("models"));
+});
+
+test("list injects the tool scope without --type; filters and pagination reach the API", async () => {
+  const result = await run(["list", "--ids", "image-cutout,image-super-resolution", "--names", "AI cutout", "--tags", "图像工具,AIGC 生成", "--limit", "2", "--offset", "1"]);
+  assert.deepEqual(result.calls, [{ action: "DescribeModelList", params: {
+    Source: "Tool", ModelTypes: ["Tool"], ModelIds: ["image-cutout", "image-super-resolution"],
+    ModelNames: ["AI cutout"], Tags: ["图像工具", "AIGC 生成"], Limit: 2, Offset: 1,
+  } }]);
+  const response = JSON.parse(result.stdout);
+  assert.deepEqual(response.ModelSet, [cutout, upscale]);
+  assert.equal(response.RequestId, "req-test");
+  await assert.rejects(run(["list", "--type", "Text"]), /only queries media tools/);
+});
+
+test("get does not fall back to ordinary models", async () => {
+  const hit = await run(["get", "--id", cutout.ModelId]);
+  assert.deepEqual(JSON.parse(hit.stdout), cutout);
+  assert.deepEqual(hit.calls[0]?.params["ModelIds"], [cutout.ModelId]);
+  const miss = await run(["get", "--id", text.ModelId]);
+  assert.equal(miss.stdout, "null");
+  assert.equal(miss.calls.length, 1);
+});
+
+test("pricing preserves structured tiers and compare reports non-tool IDs as missing", async () => {
+  const pricing = await run(["pricing", "--type", "Tool"]);
+  assert.deepEqual(JSON.parse(pricing.stdout).ModelSet[0].ModelChargingInfo, cutout.ModelChargingInfo);
+  const compared = await run(["compare", `${upscale.ModelId},${text.ModelId},${cutout.ModelId}`]);
+  assert.deepEqual(JSON.parse(compared.stdout), { Models: [upscale, cutout], NotFound: [text.ModelId] });
+});
+
+test("search pages through the tool catalog and finds a tool by task keyword", async () => {
+  const firstPage = Array.from({ length: 99 }, (_, i) => ({ ...upscale, ModelId: `upscale-${i}` }));
+  const result = await run(["search", "去背景", "--type", "图像工具"], (_action, { Offset }) => ({
+    ModelSet: Offset === 0 ? firstPage : [cutout, text], TotalCount: 101,
+  }));
+  assert.deepEqual(result.calls.map(({ params }) => params["Offset"]), [0, 99]);
+  const response = JSON.parse(result.stdout);
+  assert.equal(response.Total, 1);
+  assert.equal(response.Models[0].ModelId, cutout.ModelId);
+  assert.ok(response.Models[0].MatchReasons.includes("去背景"));
+});
+
+test("free dry-run shows only eligible tools and never writes even with --yes", async () => {
+  const result = await run(["free", `${cutout.ModelId},${upscale.ModelId},${text.ModelId}`, "--dry-run", "--yes"]);
+  assert.deepEqual(JSON.parse(result.stdout), { ModelIds: [cutout.ModelId], DryRun: true });
+  assert.match(result.stderr, /hy3/);
+  assert.deepEqual(result.calls.map(({ action }) => action), ["DescribeModelList"]);
+});
+
+test("activate all dry-run excludes models and endpoints with enabled or unknown billing", async () => {
+  const unknown = { ModelId: "billing-unknown", ModelType: "Tool" };
+  const result = await run(["activate", "all", "--dry-run", "--yes"], (action) => {
+    if (action === "DescribeModelList") return { ModelSet: [...catalog.ModelSet, unknown], TotalCount: 4 };
+    assert.equal(action, "DescribeModelEndpointList");
+    return { ModelEndpointSet: [
+      { ModelId: cutout.ModelId, PaymentEnabled: false },
+      { ModelId: text.ModelId, PaymentEnabled: false },
+      { ModelId: upscale.ModelId, PaymentEnabled: false },
+      { ModelId: upscale.ModelId, PaymentEnabled: true },
+      { ModelId: unknown.ModelId },
+    ], TotalCount: 5 };
+  });
+  assert.deepEqual(JSON.parse(result.stdout), { ModelIds: [cutout.ModelId], DryRun: true });
+  assert.deepEqual(result.calls.map(({ action }) => action), ["DescribeModelList", "DescribeModelEndpointList"]);
+});
+
+test("activate never writes for an ordinary model ID or without confirmation", async () => {
+  const invalid = await run(["activate", text.ModelId, "--yes"]);
+  assert.deepEqual(invalid.calls.map(({ action }) => action), ["DescribeModelList"]);
+  if (!process.stdin.isTTY) {
+    const unconfirmed = await run(["activate", cutout.ModelId], undefined, false);
+    assert.deepEqual(unconfirmed.calls.map(({ action }) => action), ["DescribeModelList"]);
+  }
+});
+
+test("free submits only eligible tool IDs and reports partial failures with a mock client", async () => {
+  const result = await run(["free", `${cutout.ModelId},${text.ModelId},${upscale.ModelId},${cutout.ModelId}`, "--yes"], (action, params) => {
+    if (action === "DescribeModelList") {
+      return { ...catalog, ModelSet: [cutout, { ...upscale, FreeTrialInfo: cutout.FreeTrialInfo }, text] };
+    }
+    assert.equal(action, "CreateFreeTrialPackage");
+    if ((params["ModelIds"] as string[])[0] === upscale.ModelId) throw new Error("Already claimed");
+    return { RequestId: "req-free" };
+  });
+  assert.deepEqual(result.calls.slice(1), [
+    { action: "CreateFreeTrialPackage", params: { ModelIds: [cutout.ModelId] } },
+    { action: "CreateFreeTrialPackage", params: { ModelIds: [upscale.ModelId] } },
+  ]);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    Requested: 2, Succeeded: 1, Failures: [{ model: upscale.ModelId, reason: "Already claimed" }],
+  });
+});
+
+test("activate sends only verified tool IDs after confirmation with a mock client", async () => {
+  const result = await run(["activate", `${cutout.ModelId},${text.ModelId},${cutout.ModelId}`, "--yes"], (action) => {
+    if (action === "DescribeModelList") return catalog;
+    assert.equal(action, "ModifyPaymentStateBatch");
+    return { RequestId: "req-activate" };
+  });
+  assert.deepEqual(result.calls.slice(1), [
+    { action: "ModifyPaymentStateBatch", params: { ModelIds: [cutout.ModelId], PaymentEnabled: true } },
+  ]);
+  assert.deepEqual(JSON.parse(result.stdout), { RequestId: "req-activate", ModelIds: [cutout.ModelId] });
+});
+
+function invokeTool(args: string[], replies: unknown[] = [], json = true) {
+  const home = mkdtempSync(path.join(tmpdir(), "thcli-tool-test-"));
+  const cli = path.resolve("dist/main.cjs");
+  const script = `
+    const calls = [];
+    const replies = JSON.parse(process.env.THCLI_TEST_REPLIES);
+    globalThis.fetch = async (url, { method, body }) => {
+      calls.push({ url, method, body: body && JSON.parse(body) });
+      const response = replies.shift();
+      if (!response) throw new Error('Unexpected network request');
+      return new Response(JSON.stringify(response.body), { status: response.status ?? 200 });
+    };
+    process.on('exit', () => process.stderr.write('TEST_CALLS=' + JSON.stringify(calls) + '\\n'));
+    require(process.argv[1]);
+  `;
+  try {
+    const result = spawnSync(process.execPath, ["-e", script, cli, "+tool", ...args, "--api-key", "mock-key", ...(json ? ["--json"] : [])], {
+      env: { ...process.env, HOME: home, USERPROFILE: home, THCLI_LANG: "en", THCLI_SITE: "cn", THCLI_ENV: "prod", THCLI_PROFILE: "contract-test", THCLI_TEST_REPLIES: JSON.stringify(replies) },
+      encoding: "utf8",
+      timeout: 8000,
+    });
+    assert.ifError(result.error);
+    const captured = /^TEST_CALLS=(.*)$/m.exec(result.stderr);
+    assert.ok(captured, result.stderr);
+    const calls = (JSON.parse(captured[1]!) as Array<{ url: string; method: string; body?: unknown }>)
+      .map(({ url, ...call }) => ({ path: new URL(url).pathname, ...call }));
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr.replace(captured[0], ""), calls };
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+const imageInput = "https://example.com/input.png";
+const videoInput = "https://example.com/input.mp4";
+const queued = { task_id: "sample/task%?", status: "queued", request_id: "rid-submit" };
+const done = { task_id: queued.task_id, status: "completed", output: { file_url: "https://example.com/output.png" }, request_id: "rid-query" };
+
+function assertSubmit(args: string[], route: string, body: unknown): void {
+  const result = invokeTool(args, [{ body: queued }]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.calls, [{ method: "POST", path: `/v1/wand/tool/${route}`, body }]);
+  assert.deepEqual(JSON.parse(result.stdout), queued);
+  assert.match(result.stderr, /sample\/task%\?/);
+}
+
+function assertRejected(args: string[], message: RegExp): void {
+  const result = invokeTool(args);
+  assert.equal(result.status, 1, result.stderr);
+  assert.deepEqual(result.calls, []);
+  assert.match(result.stderr, message);
+}
+
+test("image erase alias submits and polls on the canonical route", () => {
+  const result = invokeTool(["image-erase", imageInput, "--prompt", " remove a mark ", "--wait", "--media-name", "edited", "--class-id", "0"], [
+    { body: queued }, { body: done },
+  ]);
+  assert.equal(result.status, 0, result.stderr);
+  const route = "/v1/wand/tool/image-erase-1.0";
+  assert.deepEqual(result.calls, [
+    { method: "POST", path: route, body: { image_url: imageInput, prompt: "remove a mark", output_config: { media_name: "edited", class_id: 0 } } },
+    { method: "GET", path: `${route}/tasks/sample%2Ftask%25%3F` },
+  ]);
+  assert.deepEqual(JSON.parse(result.stdout), done);
+  const snapshot = invokeTool(["task", "image-erase", queued.task_id], [{ body: done }]);
+  assert.equal(snapshot.status, 0, snapshot.stderr);
+  assert.deepEqual(snapshot.calls, [result.calls[1]]);
+  assertRejected(["task", "image-erase-1.0", ".."], /Invalid task_id/);
+});
+
+test("image submissions use version numbers, new routes and nested optional output_config", () => {
+  for (const version of ["1.0-lite", "1.0-flash"]) {
+    assertSubmit(["image-cutout", imageInput, "--version", version], "image-cutout", { image_url: imageInput, version });
+  }
+  for (const version of ["cutout-1.0-lite", "cutout-1.0-flash"]) {
+    assertRejected(["image-cutout", imageInput, "--version", version], /--version.*invalid.*1\.0-lite.*1\.0-flash/);
+  }
+  assertSubmit(["image-repair", "https://example.com/a.png", "--expire-time", "2027-01-01T00:00:00Z"], "image-repair", { image_url: "https://example.com/a.png", output_config: { expire_time: "2027-01-01T00:00:00Z" } });
+  assertSubmit(["image-beauty-1.0", imageInput, "--prompt", "Even out the lighting"], "image-beauty-1.0", { image_url: imageInput, prompt: "Even out the lighting" });
+  assertSubmit(["image-super-resolution", imageInput, "--percent", "1.5", "--type", "fidelity_v2"], "image-super-resolution", { image_url: imageInput, percent: 1.5, type: "fidelity_v2" });
+  assertRejected(["image-beauty-1.0", imageInput, "--prompt", " "], /--prompt needs a non-empty value/);
+  assertRejected(["image-super-resolution", imageInput, "--long-side", "10241"], /--long-side.*out of range/);
+});
+
+test("image outpainting enforces the gateway dimension combinations", () => {
+  assertSubmit(["image-outpainting", imageInput, "--width", "1280", "--aspect-ratio", "16:9"], "image-outpainting", { image_url: imageInput, width: 1280, aspect_ratio: "16:9" });
+  assertRejected(["image-outpainting", imageInput, "--aspect-ratio", "16:9"], /Outpainting needs both/);
+  assertRejected(["image-outpainting", imageInput, "--width", "2200", "--height", "2200"], /shorter edge.*2048/);
+  assertRejected(["image-outpainting", imageInput, "--width", "128.5", "--height", "128"], /--width expects a safe integer/);
+});
+
+test("all video tools use the expected submission routes and parameters", () => {
+  assertSubmit(["video-transcode", videoInput, "--container", "mp4", "--codec", "h264"], "video-transcode", { video_url: videoInput, container: "MP4", codec: "H264" });
+  assertSubmit(["video-enhance-premium", videoInput, "--level", "Standard"], "video-enhance-premium", { video_url: videoInput, level: "Standard" });
+  assertSubmit(["video-interpolate-frames", videoInput, "--fps", "120"], "video-interpolate-frames", { video_url: videoInput, fps: 120 });
+  assertSubmit(["video-enhance-color", videoInput, "--container", "MP4", "--level", "Strong"], "video-enhance-color", { video_url: videoInput, container: "MP4", level: "Strong" });
+  assertSubmit(["video-erase", videoInput, "--version", "Premium"], "video-erase", { video_url: videoInput, version: "1.0-premium" });
+  assertSubmit(["video-privacy-mask", videoInput, "--target", "FacePlate", "--effect", "Mosaic"], "video-privacy-mask", { video_url: videoInput, target: "FacePlate", effect: "Mosaic" });
+  assertSubmit(["dubbing", videoInput, "--dst-language", "en"], "dubbing", { video_url: videoInput, dst_language: "en" });
+  assertRejected(["video-transcode", videoInput, "--container", "MOV"], /--container.*MP4/);
+  assertRejected(["video-interpolate-frames", videoInput, "--fps", "121"], /--fps.*out of range/);
+});
+
+test("audio tools accept video inputs and validate output and track combinations", () => {
+  assertSubmit(["audio-denoise", "--video-url", videoInput, "--container", "WAV", "--codec", "pcm16", "--sample-rate", "16000"], "audio-denoise", { video_url: videoInput, container: "wav", codec: "pcm16", sample_rate: 16000 });
+  assertSubmit(["audio-separate", "https://example.com/a.mp3", "--video-url", videoInput, "--track", "Vocal", "--track", "Sound"], "audio-separate", { video_url: videoInput, track: ["Vocal", "Sound"] });
+  assertRejected(["audio-separate", "--video-url", videoInput, "--track", "Vocal", "Background"], /cannot be combined/);
+  assertRejected(["audio-separate", "--video-url", videoInput, "--track", "Sound", "--scene", "Music"], /does not support the Sound track/);
+  assertRejected(["audio-denoise", "--video-url", videoInput, "--sample-rate", "16000"], /only supported in WAV/);
+  assertRejected(["audio-denoise", "--video-url", videoInput, "--container", "mp3", "--codec", "aac"], /Container mp3 supports mp3/);
+});
+
+test("all 15 tools can query a task by their registered IDs", () => {
+  const ids = allToolIds();
+  assert.equal(ids.length, 15);
+  for (const id of ids) {
+    const result = invokeTool(["task", id, queued.task_id], [{ body: done }]);
+    assert.equal(result.status, 0, `${id}: ${result.stderr}`);
+    assert.deepEqual(result.calls, [{ method: "GET", path: `/v1/wand/tool/${id}/tasks/sample%2Ftask%25%3F` }]);
+    assert.deepEqual(JSON.parse(result.stdout), done);
+  }
+});

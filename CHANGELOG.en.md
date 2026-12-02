@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Media processing tools**: new `+tool` command group for AI processing of images / video / audio (image upscale/cutout/outpaint/erase, video transcode/large-model enhance/frame interpolation/color enhance/erase/privacy mask/dubbing, audio denoise/vocal separation). **Async by default** (returns `task_id` and `request_id` immediately; tasks can run for a long time); add `--wait` to poll to the terminal state and print the result; `+tool task <tool_id> <task_id>` queries a task.
+- **Tool catalog**: new `tools` command group matching `models` with `list`, `get`, `pricing`, `search`, `compare`, `free`, and `activate`. It targets tools by default without `--type Tool`; use `+tool` for task submission and invocation parameters.
+- **Gateway API alignment**: submit and query image erasure on `image-erase-1.0`; add image repair and beautification, update cutout, outpainting and image output options, and add audio input and track options.
+- See [docs/media-tools.en.md](./docs/media-tools.en.md).
+
 ## [1.0.0]
 
 ### Added
