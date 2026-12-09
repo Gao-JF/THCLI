@@ -206,7 +206,20 @@ thcli +tool video-transcode https://example.com/a.mp4 --resolution 1920x1080 --c
 thcli +tool video-transcode https://example.com/a.mp4 --remove-audio
 ```
 
-共用输出规格：`--resolution`（`宽x高`，各边 128～8192）/ `--container`（`MP4`）/ `--codec`（`H264`，默认；`H265`；`AV1`，仅支持 `MP4`）/ `--max-video-bitrate`（128～35000 kbps）/ `--fps`（1～120，转码默认源帧率）。`ultra_compress` 额外计费，且明确指定输出分辨率时短边须大于 480。
+输出分辨率 `--resolution` 格式为 `宽x高`（各边 128～8192 像素），`--max-video-bitrate` 为 128～35000 kbps，`--fps` 为 1～120（转码默认源帧率）。`ultra_compress` 额外计费，且指定输出分辨率时短边须大于 480 像素。
+
+封装与编码矩阵适用于 `video-transcode`、`video-enhance-premium`、`video-interpolate-frames`、`video-enhance-color`。`--container` 和 `--codec` 均不区分大小写。未指定封装时默认 `MP4`；未指定编码时，`WEBM` 默认 `VP9`，其他封装默认 `H264`。缺省值由服务端应用，CLI 不补发。不支持的组合会在提交前报 `InvalidParameterValue.Codec`。
+
+| `--container` | 可选 `--codec` |
+|---|---|
+| `MP4` | `H264`、`H265`、`AV1` |
+| `FLV` | `H264`、`H265` |
+| `HLS` | `H264`、`H265` |
+| `MOV` | `H264`、`H265` |
+| `TS` | `H264`、`H265` |
+| `WEBM` | `AV1`、`VP8`、`VP9` |
+| `MKV` | `H264`、`H265`、`AV1`、`VP8`、`VP9` |
+| `MXF` | `H264`、`MPEG2`、`H264_INTRA` |
 
 ### 5.6 视频大模型增强 `video-enhance-premium`
 
@@ -256,7 +269,71 @@ thcli +tool video-privacy-mask https://example.com/a.mp4 --target FacePlate --ef
 thcli +tool dubbing https://example.com/a.mp4 --dst-language en
 ```
 
-- `--dst-language`（**必填**）：`zh` / `en`（源语言固定 auto、模型固定默认档）
+`--dst-language` **必填**，传入下表所列的目标语言代码，例如 `ja` 或 `pt-BR`。源语言自动识别，配音模型使用默认档。
+
+| 配音语种 | 代码 |
+|---|---|
+| 南非荷兰语 (Afrikaans) | `af` |
+| 阿拉伯语 (Arabic) | `ar` |
+| 埃及阿语 (Egyptian Arabic) | `ar-EG` |
+| 亚美尼亚语 (Armenian) | `hy` |
+| 阿塞拜疆语 (Azerbaijani) | `az` |
+| 波斯尼亚语 (Bosnian) | `bs` |
+| 保加利亚语 (Bulgarian) | `bg` |
+| 缅甸语 (Burmese) | `my` |
+| 粤语 (Cantonese) | `yue` |
+| 加泰罗尼亚语 (Catalan) | `ca` |
+| 中文 (Chinese) | `zh` |
+| 克罗地亚语 (Croatian) | `hr` |
+| 捷克语 (Czech) | `cs` |
+| 丹麦语 (Danish) | `da` |
+| 荷兰语 (Dutch) | `nl` |
+| 英语 (English) | `en` |
+| 爱沙尼亚语 (Estonian) | `et` |
+| 菲律宾语 (Filipino (Tagalog)) | `fil` |
+| 芬兰语 (Finnish) | `fi` |
+| 法语 (French) | `fr` |
+| 德语 (German) | `de` |
+| 希腊语 (Greek) | `el` |
+| 希伯来语 (Hebrew) | `he` |
+| 印地语 (Hindi) | `hi` |
+| 匈牙利语 (Hungarian) | `hu` |
+| 冰岛语 (Icelandic) | `is` |
+| 印度尼西亚语 (Indonesian) | `id` |
+| 意大利语 (Italian) | `it` |
+| 日语 (Japanese) | `ja` |
+| 韩语 (Korean) | `ko` |
+| 拉脱维亚语 (Latvian) | `lv` |
+| 马其顿语 (Macedonian) | `mk` |
+| 马来语 (Malay) | `ms` |
+| 普通话 (Mandarin Chinese) | `cmn` |
+| 马拉地语 (Marathi) | `mr` |
+| 蒙古语 (Mongolian) | `mn` |
+| 尼泊尔语 (Nepali) | `ne` |
+| 挪威语 (Norwegian) | `no` |
+| 波斯语 (Persian) | `fa` |
+| 波兰语 (Polish) | `pl` |
+| 葡萄牙语 (Portuguese) | `pt` |
+| 巴西葡语 (Brazilian Portuguese) | `pt-BR` |
+| 罗马尼亚语 (Romanian) | `ro` |
+| 俄语 (Russian) | `ru` |
+| 斯洛伐克语 (Slovak) | `sk` |
+| 斯洛文尼亚语 (Slovenian) | `sl` |
+| 西班牙语 (Spanish) | `es` |
+| 墨西哥西语 (Mexican Spanish) | `es-MX` |
+| 斯瓦希里语 (Swahili) | `sw` |
+| 瑞典语 (Swedish) | `sv` |
+| 塔吉克语 (Tajik) | `tg` |
+| 泰米尔语 (Tamil) | `ta` |
+| 泰语 (Thai) | `th` |
+| 藏语 (Tibetan) | `bo` |
+| 土耳其语 (Turkish) | `tr` |
+| 乌克兰语 (Ukrainian) | `uk` |
+| 乌尔都语 (Urdu) | `ur` |
+| 维吾尔语 (Uyghur) | `ug` |
+| 乌兹别克语 (Uzbek) | `uz` |
+| 越南语 (Vietnamese) | `vi` |
+| 祖鲁语 (Zulu) | `zu` |
 
 ### 5.12 音频降噪 `audio-denoise`
 

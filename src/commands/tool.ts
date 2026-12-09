@@ -22,7 +22,15 @@ import { emitJson, isJson } from "../core/output.js";
 import { lookupError } from "../core/errors.js";
 import { logDataPlaneCall } from "../core/telemetry.js";
 import { t } from "../core/i18n.js";
-import { AUDIO_CODECS_BY_CONTAINER, allToolIds, toolSpecOf, TOOL_SPECS, type ToolParam, type ToolSpec } from "../core/tool-spec.js";
+import {
+  AUDIO_CODECS_BY_CONTAINER,
+  VIDEO_CODECS_BY_CONTAINER,
+  allToolIds,
+  toolSpecOf,
+  TOOL_SPECS,
+  type ToolParam,
+  type ToolSpec,
+} from "../core/tool-spec.js";
 
 /** 轮询默认间隔（秒） */
 const DEFAULT_INTERVAL = 3;
@@ -341,8 +349,13 @@ function validateBody(spec: ToolSpec, body: Record<string, unknown>): void {
     }
   }
   if (spec.category === "video") {
-    if (body["codec"] === "AV1" && body["container"] !== undefined && body["container"] !== "MP4") {
-      throw new Error(t("tool.av1Container"));
+    const codec = body["codec"];
+    if (typeof codec === "string") {
+      const container = (body["container"] ?? "MP4") as keyof typeof VIDEO_CODECS_BY_CONTAINER;
+      const codecs: readonly string[] = VIDEO_CODECS_BY_CONTAINER[container];
+      if (!codecs.includes(codec)) {
+        throw new Error(t("tool.videoCodecContainer", { container, codec, codecs: codecs.join(" / ") }));
+      }
     }
     if (typeof body["resolution"] === "string") {
       const size = /^([+]?\d+)x([+]?\d+)$/i.exec(body["resolution"]);

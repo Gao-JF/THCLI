@@ -64,6 +64,17 @@ const SUPER_RESOLUTION_PARAMS: readonly ToolParam[] = [
   { flag: "shortSide", field: "short_side", type: "int", min: 1, max: 10240, helpKey: "tool.opt.shortSide" },
 ];
 
+export const VIDEO_CODECS_BY_CONTAINER = {
+  MP4: ["H264", "H265", "AV1"],
+  FLV: ["H264", "H265"],
+  HLS: ["H264", "H265"],
+  MOV: ["H264", "H265"],
+  TS: ["H264", "H265"],
+  WEBM: ["AV1", "VP8", "VP9"],
+  MKV: ["H264", "H265", "AV1", "VP8", "VP9"],
+  MXF: ["H264", "MPEG2", "H264_INTRA"],
+} as const;
+
 /** 视频输出规格（转码/增强/插帧族共用） */
 const VIDEO_OUTPUT_SPEC: readonly ToolParam[] = [
   { flag: "resolution", field: "resolution", type: "string", helpKey: "tool.opt.resolution" },
@@ -71,7 +82,7 @@ const VIDEO_OUTPUT_SPEC: readonly ToolParam[] = [
     flag: "container",
     field: "container",
     type: "string",
-    choices: ["MP4"],
+    choices: Object.keys(VIDEO_CODECS_BY_CONTAINER),
     normalizeCase: "upper",
     helpKey: "tool.opt.containerVideo",
   },
@@ -79,7 +90,7 @@ const VIDEO_OUTPUT_SPEC: readonly ToolParam[] = [
     flag: "codec",
     field: "codec",
     type: "string",
-    choices: ["H264", "H265", "AV1"],
+    choices: [...new Set(Object.values(VIDEO_CODECS_BY_CONTAINER).flat())],
     normalizeCase: "upper",
     helpKey: "tool.opt.codecVideo",
   },
@@ -299,7 +310,13 @@ export const TOOL_SPECS: readonly ToolSpec[] = [
         flag: "dstLanguage",
         field: "dst_language",
         type: "string",
-        choices: ["zh", "en"],
+        choices: [
+          "af", "ar", "ar-EG", "hy", "az", "bs", "bg", "my", "yue", "ca", "zh", "hr",
+          "cs", "da", "nl", "en", "et", "fil", "fi", "fr", "de", "el", "he", "hi",
+          "hu", "is", "id", "it", "ja", "ko", "lv", "mk", "ms", "cmn", "mr", "mn",
+          "ne", "no", "fa", "pl", "pt", "pt-BR", "ro", "ru", "sk", "sl", "es", "es-MX",
+          "sw", "sv", "tg", "ta", "th", "bo", "tr", "uk", "ur", "ug", "uz", "vi", "zu",
+        ],
         required: true,
         helpKey: "tool.opt.dstLanguage",
       },

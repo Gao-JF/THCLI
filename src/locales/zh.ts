@@ -987,7 +987,7 @@ export const ZH: Messages = {
   "tool.outOfRange": "{flag} 取值 {value} 超出范围（允许 {min}~{max}）",
   "tool.outpaintDimensions": "扩图需要同时提供 --width 和 --height，或任选其中一个搭配 --aspect-ratio",
   "tool.outpaintShortSide": "扩图宽高都指定时，短边不能超过 2048 像素",
-  "tool.av1Container": "AV1 只支持 MP4 封装",
+  "tool.videoCodecContainer": "InvalidParameterValue.Codec：封装 {container} 不支持编码 {codec}（可选 {codecs}）",
   "tool.videoResolution": "--resolution 必须为 宽x高，两边均为 128～8192 的整数",
   "tool.interpolateResolution": "视频插帧的输出短边不能超过 2160 像素",
   "tool.ultraCompressResolution": "极致压缩不支持短边小于或等于 480 像素的输出尺寸",
@@ -1060,8 +1060,8 @@ export const ZH: Messages = {
   "tool.opt.expireTime": "输出媒资过期时间（ISO 8601，如 2027-01-01T00:00:00Z）",
   // 视频输出规格
   "tool.opt.resolution": '输出分辨率 "宽x高"（两边 128～8192），如 1920x1080；不传=源分辨率',
-  "tool.opt.containerVideo": "输出封装格式（默认 MP4）",
-  "tool.opt.codecVideo": "输出编码（默认 H264，AV1 仅支持 MP4）",
+  "tool.opt.containerVideo": "输出封装格式，大小写不敏感（默认 MP4）",
+  "tool.opt.codecVideo": "输出视频编码，须与封装匹配，大小写不敏感（WEBM 默认 VP9，其余默认 H264）",
   "tool.opt.maxVideoBitrate": "平均码率上限 kbps（[128,35000]）；不传=不限",
   "tool.opt.fpsOutput": "输出帧率（[1,120]）；不传=源帧率",
   "tool.opt.fpsPremium": "输出帧率（[1,120]，默认 30）",
@@ -1073,7 +1073,7 @@ export const ZH: Messages = {
   "tool.opt.eraseVersion": "擦除版本（默认 1.0-lite；1.0-premium 为大模型自动识别）",
   "tool.opt.target": "打码对象（默认 Face）",
   "tool.opt.effect": "打码效果（默认 Blur）",
-  "tool.opt.dstLanguage": "目标语言，必填（源语言固定 auto）",
+  "tool.opt.dstLanguage": "目标配音语言代码，必填（源语言自动识别）",
   // 音频输出规格
   "tool.opt.videoUrl": "从带音轨的视频取输入；同时给出音频位置参数时优先用此值",
   "tool.opt.containerAudio": "输出封装格式（默认 m4a）",

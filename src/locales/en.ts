@@ -994,7 +994,7 @@ export const EN: Messages = {
   "tool.outOfRange": "{flag} value {value} is out of range (allowed {min}~{max})",
   "tool.outpaintDimensions": "Outpainting needs both --width and --height, or one of them with --aspect-ratio",
   "tool.outpaintShortSide": "When both outpainting dimensions are given, the shorter edge must not exceed 2048 pixels",
-  "tool.av1Container": "AV1 is only supported in MP4 containers",
+  "tool.videoCodecContainer": "InvalidParameterValue.Codec: Container {container} does not support {codec}; allowed codecs: {codecs}",
   "tool.videoResolution": "--resolution must be WxH, with both dimensions integers from 128 to 8192",
   "tool.interpolateResolution": "The shorter output edge must not exceed 2160 pixels for frame interpolation",
   "tool.ultraCompressResolution": "Ultra compression does not support an output short edge of 480 pixels or less",
@@ -1067,8 +1067,8 @@ export const EN: Messages = {
   "tool.opt.expireTime": "Output asset expiration time (ISO 8601, e.g. 2027-01-01T00:00:00Z)",
   // Video output spec
   "tool.opt.resolution": 'Output resolution "WxH" (128-8192 per side), e.g. 1920x1080; omit = source resolution',
-  "tool.opt.containerVideo": "Output container (default MP4)",
-  "tool.opt.codecVideo": "Output codec (default H264; AV1 requires MP4)",
+  "tool.opt.containerVideo": "Output container, case-insensitive (default MP4)",
+  "tool.opt.codecVideo": "Output video codec, case-insensitive; must match the container (default VP9 for WEBM, H264 otherwise)",
   "tool.opt.maxVideoBitrate": "Average bitrate cap in kbps ([128,35000]); omit = unlimited",
   "tool.opt.fpsOutput": "Output frame rate ([1,120]); omit = source fps",
   "tool.opt.fpsPremium": "Output frame rate ([1,120], default 30)",
@@ -1080,7 +1080,7 @@ export const EN: Messages = {
   "tool.opt.eraseVersion": "Erase version (default 1.0-lite; 1.0-premium uses a large model with auto-detection)",
   "tool.opt.target": "Mask target (default Face)",
   "tool.opt.effect": "Mask effect (default Blur)",
-  "tool.opt.dstLanguage": "Target language, required (source language fixed to auto)",
+  "tool.opt.dstLanguage": "Target dubbing language code, required (source language auto-detected)",
   // Audio output spec
   "tool.opt.videoUrl": "Use a video with audio as input; takes priority over the positional audio URL",
   "tool.opt.containerAudio": "Output container (default m4a)",

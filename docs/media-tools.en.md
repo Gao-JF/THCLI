@@ -208,7 +208,20 @@ thcli +tool video-transcode https://example.com/a.mp4 --resolution 1920x1080 --c
 thcli +tool video-transcode https://example.com/a.mp4 --remove-audio
 ```
 
-Shared output options: `--resolution` (`WxH`, 128–8192 per side), `--container` (`MP4`), `--codec` (`H264` by default, `H265`, or `AV1` in `MP4` only), `--max-video-bitrate` (128–35000 kbps), and `--fps` (1–120, source rate by default for transcoding). `ultra_compress` costs extra and requires a short edge above 480 pixels if a resolution is provided.
+Set `--resolution` as `WxH` (128–8192 pixels per side), `--max-video-bitrate` to 128–35000 kbps, and `--fps` to 1–120 (source frame rate by default for transcoding). `ultra_compress` costs extra and requires a short edge above 480 pixels if a resolution is provided.
+
+The container and codec matrix applies to `video-transcode`, `video-enhance-premium`, `video-interpolate-frames`, and `video-enhance-color`. Both `--container` and `--codec` are case-insensitive. The default container is `MP4`; the default codec is `VP9` for `WEBM` and `H264` for all other containers. The service applies these defaults to omitted fields. Unsupported combinations are rejected before submission with `InvalidParameterValue.Codec`.
+
+| `--container` | Allowed `--codec` values |
+|---|---|
+| `MP4` | `H264`, `H265`, `AV1` |
+| `FLV` | `H264`, `H265` |
+| `HLS` | `H264`, `H265` |
+| `MOV` | `H264`, `H265` |
+| `TS` | `H264`, `H265` |
+| `WEBM` | `AV1`, `VP8`, `VP9` |
+| `MKV` | `H264`, `H265`, `AV1`, `VP8`, `VP9` |
+| `MXF` | `H264`, `MPEG2`, `H264_INTRA` |
 
 ### 5.6 Video enhance (large model) `video-enhance-premium`
 
@@ -258,7 +271,71 @@ thcli +tool video-privacy-mask https://example.com/a.mp4 --target FacePlate --ef
 thcli +tool dubbing https://example.com/a.mp4 --dst-language en
 ```
 
-- `--dst-language` (**required**): `zh` / `en` (source language fixed to auto, model fixed to default)
+`--dst-language` is **required**. Use a target language code from the table below, such as `ja` or `pt-BR`. The source language is auto-detected, and the default dubbing model is used.
+
+| Dubbing language | Code |
+|---|---|
+| Afrikaans | `af` |
+| Arabic | `ar` |
+| Egyptian Arabic | `ar-EG` |
+| Armenian | `hy` |
+| Azerbaijani | `az` |
+| Bosnian | `bs` |
+| Bulgarian | `bg` |
+| Burmese | `my` |
+| Cantonese | `yue` |
+| Catalan | `ca` |
+| Chinese | `zh` |
+| Croatian | `hr` |
+| Czech | `cs` |
+| Danish | `da` |
+| Dutch | `nl` |
+| English | `en` |
+| Estonian | `et` |
+| Filipino (Tagalog) | `fil` |
+| Finnish | `fi` |
+| French | `fr` |
+| German | `de` |
+| Greek | `el` |
+| Hebrew | `he` |
+| Hindi | `hi` |
+| Hungarian | `hu` |
+| Icelandic | `is` |
+| Indonesian | `id` |
+| Italian | `it` |
+| Japanese | `ja` |
+| Korean | `ko` |
+| Latvian | `lv` |
+| Macedonian | `mk` |
+| Malay | `ms` |
+| Mandarin Chinese | `cmn` |
+| Marathi | `mr` |
+| Mongolian | `mn` |
+| Nepali | `ne` |
+| Norwegian | `no` |
+| Persian | `fa` |
+| Polish | `pl` |
+| Portuguese | `pt` |
+| Brazilian Portuguese | `pt-BR` |
+| Romanian | `ro` |
+| Russian | `ru` |
+| Slovak | `sk` |
+| Slovenian | `sl` |
+| Spanish | `es` |
+| Mexican Spanish | `es-MX` |
+| Swahili | `sw` |
+| Swedish | `sv` |
+| Tajik | `tg` |
+| Tamil | `ta` |
+| Thai | `th` |
+| Tibetan | `bo` |
+| Turkish | `tr` |
+| Ukrainian | `uk` |
+| Urdu | `ur` |
+| Uyghur | `ug` |
+| Uzbek | `uz` |
+| Vietnamese | `vi` |
+| Zulu | `zu` |
 
 ### 5.12 Audio denoise `audio-denoise`
 

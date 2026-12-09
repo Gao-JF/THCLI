@@ -267,14 +267,56 @@ test("image outpainting enforces the gateway dimension combinations", () => {
 
 test("all video tools use the expected submission routes and parameters", () => {
   assertSubmit(["video-transcode", videoInput, "--container", "mp4", "--codec", "h264"], "video-transcode", { video_url: videoInput, container: "MP4", codec: "H264" });
-  assertSubmit(["video-enhance-premium", videoInput, "--level", "Standard"], "video-enhance-premium", { video_url: videoInput, level: "Standard" });
-  assertSubmit(["video-interpolate-frames", videoInput, "--fps", "120"], "video-interpolate-frames", { video_url: videoInput, fps: 120 });
-  assertSubmit(["video-enhance-color", videoInput, "--container", "MP4", "--level", "Strong"], "video-enhance-color", { video_url: videoInput, container: "MP4", level: "Strong" });
+  assertSubmit(["video-enhance-premium", videoInput, "--container", "MoV", "--codec", "h265", "--level", "Standard"], "video-enhance-premium", { video_url: videoInput, container: "MOV", codec: "H265", level: "Standard" });
+  assertSubmit(["video-interpolate-frames", videoInput, "--container", "WEBM", "--codec", "av1", "--fps", "120"], "video-interpolate-frames", { video_url: videoInput, container: "WEBM", codec: "AV1", fps: 120 });
+  assertSubmit(["video-enhance-color", videoInput, "--container", "mxf", "--codec", "H264_intra", "--level", "Strong"], "video-enhance-color", { video_url: videoInput, container: "MXF", codec: "H264_INTRA", level: "Strong" });
   assertSubmit(["video-erase", videoInput, "--version", "Premium"], "video-erase", { video_url: videoInput, version: "1.0-premium" });
   assertSubmit(["video-privacy-mask", videoInput, "--target", "FacePlate", "--effect", "Mosaic"], "video-privacy-mask", { video_url: videoInput, target: "FacePlate", effect: "Mosaic" });
   assertSubmit(["dubbing", videoInput, "--dst-language", "en"], "dubbing", { video_url: videoInput, dst_language: "en" });
-  assertRejected(["video-transcode", videoInput, "--container", "MOV"], /--container.*MP4/);
+  assertRejected(["video-transcode", videoInput, "--container", "AVI"], /--container.*invalid.*MP4.*MXF/);
+  assertRejected(["video-transcode", videoInput, "--codec", "H266"], /--codec.*invalid.*H264.*H264_INTRA/);
   assertRejected(["video-interpolate-frames", videoInput, "--fps", "121"], /--fps.*out of range/);
+});
+
+test("video output container and codec combinations follow the full matrix", () => {
+  const codecs = ["H264", "H265", "AV1", "VP8", "VP9", "MPEG2", "H264_INTRA"];
+  const matrix = {
+    MP4: ["H264", "H265", "AV1"],
+    FLV: ["H264", "H265"],
+    HLS: ["H264", "H265"],
+    MOV: ["H264", "H265"],
+    TS: ["H264", "H265"],
+    WEBM: ["AV1", "VP8", "VP9"],
+    MKV: ["H264", "H265", "AV1", "VP8", "VP9"],
+    MXF: ["H264", "MPEG2", "H264_INTRA"],
+  };
+  for (const [container, allowed] of Object.entries(matrix)) {
+    for (const codec of codecs) {
+      const args = ["video-transcode", videoInput, "--container", container.toLowerCase(), "--codec", codec.toLowerCase()];
+      if (allowed.includes(codec)) {
+        assertSubmit(args, "video-transcode", { video_url: videoInput, container, codec });
+      } else {
+        assertRejected(args, new RegExp(`InvalidParameterValue\\.Codec: Container ${container} does not support ${codec};`));
+      }
+    }
+  }
+});
+
+test("video output defaults stay server-side; codec validation assumes MP4 when the container is omitted", () => {
+  assertSubmit(["video-transcode", videoInput], "video-transcode", { video_url: videoInput });
+  assertSubmit(["video-transcode", videoInput, "--container", "webm"], "video-transcode", { video_url: videoInput, container: "WEBM" });
+  assertSubmit(["video-transcode", videoInput, "--container", "mxf"], "video-transcode", { video_url: videoInput, container: "MXF" });
+  assertSubmit(["video-transcode", videoInput, "--codec", "av1"], "video-transcode", { video_url: videoInput, codec: "AV1" });
+  assertRejected(["video-transcode", videoInput, "--codec", "vp9"], /InvalidParameterValue\.Codec.*MP4.*VP9/);
+});
+
+test("dubbing accepts language codes and preserves regional suffixes", () => {
+  for (const language of ["af", "ar-EG", "zh", "yue", "cmn", "ja", "pt-BR", "es-MX", "zu"]) {
+    assertSubmit(["dubbing", videoInput, "--dst-language", language], "dubbing", { video_url: videoInput, dst_language: language });
+  }
+  assertRejected(["dubbing", videoInput], /required option.*--dst-language/);
+  assertRejected(["dubbing", videoInput, "--dst-language", " "], /--dst-language needs a non-empty value/);
+  assertRejected(["dubbing", videoInput, "--dst-language", "zz"], /--dst-language.*invalid/);
 });
 
 test("audio tools accept video inputs and validate output and track combinations", () => {
