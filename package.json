@@ -19,7 +19,7 @@
     "dev": "tsup --watch",
     "start": "node dist/main.cjs",
     "typecheck": "tsc --noEmit",
-    "test:only": "tsc -p tsconfig.test.json && node --test \"dist-test/test/**/*.test.js\"",
+    "test:only": "tsc -p tsconfig.test.json && node --test",
     "test": "npm run build && npm run test:only",
     "prepack": "npm run build",
     "prepublishOnly": "npm run typecheck && npm run test:only"
