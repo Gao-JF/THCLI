@@ -19,7 +19,7 @@
     "dev": "tsup --watch",
     "start": "node dist/main.cjs",
     "typecheck": "tsc --noEmit",
-    "test:only": "tsc -p tsconfig.test.json && node --test",
+    "test:only": "tsc -p tsconfig.test.json && node -e \"const fs = require('node:fs'); const files = fs.readdirSync('dist-test/test').filter((f) => f.endsWith('.test.js')).sort().map((f) => 'dist-test/test/' + f); if (files.length === 0) { console.error('no compiled test files under dist-test/test'); process.exit(1); } const r = require('node:child_process').spawnSync(process.execPath, ['--test', ...files], { stdio: 'inherit' }); process.exit(r.status ?? 1)\"",
     "test": "npm run build && npm run test:only",
     "prepack": "npm run build",
     "prepublishOnly": "npm run typecheck && npm run test:only"
